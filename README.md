@@ -6,6 +6,9 @@ Un gestor de notas minimalista para Ubuntu que trabaja directamente sobre un fic
 
 ## Qué hace
 
+- **Varias notas abiertas** en pestañas arriba (botón *+* o Ctrl+T para abrir otra). Al volver a
+  abrir la aplicación se recuperan las mismas pestañas. Con doble clic (o clic derecho) en una
+  pestaña se le pone un nombre propio, sin cambiar el fichero al que apunta.
 - **Desplegar y recoger** cualquier bloque, solo ese nivel y no lo de dentro.
 - **Marcar tareas** como hechas con una casilla.
 - **Mover** cualquier línea (con todo lo que tiene dentro) con drag and drop a cualquier sitio: la
@@ -17,7 +20,6 @@ Un gestor de notas minimalista para Ubuntu que trabaja directamente sobre un fic
 - **Archivar** un proyecto con clic derecho en su cabecera. Se va al final del TXT, bajo la línea de separación.
 - **Buscar** con Ctrl+F, sin distinguir mayúsculas ni tildes. Muestra las coincidencias con su contexto.
 - **Deshacer y rehacer** cualquier cambio con Ctrl+Z y Ctrl+Shift+Z.
-- **Editar** cualquier línea con doble clic, o el TXT entero en crudo con el botón *TXT*.
 - **Guardado automático** con cada cambio. Si el TXT se modifica desde otro programa, la ventana
   se actualiza sola.
 - **Copia de seguridad** al abrir: `<fichero>.bak`.
@@ -40,13 +42,16 @@ Un gestor de notas minimalista para Ubuntu que trabaja directamente sobre un fic
 | Vaciar una línea | Borrarla |
 | Ctrl+F | Buscar (Esc para limpiar) |
 | Ctrl+Z / Ctrl+Shift+Z (o Ctrl+Y) | Deshacer / rehacer (también mientras escribes) |
+| Ctrl+T | Abrir otra nota en una pestaña |
+| Ctrl+Tab / Ctrl+Shift+Tab (o Ctrl+RePág / AvPág) | Pestaña siguiente / anterior |
+| Ctrl+W | Cerrar la pestaña (o la ventana, si es la única) |
 | Ctrl+ / Ctrl− | Zoom |
 | Ctrl+Q | Cerrar |
 
 ## Uso
 
 ```bash
-./notas.py mis_notas.txt     # sin argumento, abre la última nota (o pregunta cuál, la primera vez)
+./notas.py mis_notas.txt     # la abre en una pestaña más; sin argumento, abre las pestañas de la última vez
 ```
 
 No necesita instalar nada en Ubuntu de escritorio: usa Python 3, GTK y WebKit del sistema
@@ -62,7 +67,7 @@ aparezca en el menú de aplicaciones y en el dock con su icono.
 | Fichero | Contenido |
 |---|---|
 | `notas.py` | La ventana (GTK + WebKit) y la lectura y escritura del TXT |
-| `ui.html` | La interfaz: árbol, edición, búsqueda, deshacer y los iconos pixel art |
+| `ui.html` | La interfaz: pestañas, árbol, edición, búsqueda, deshacer y los iconos pixel art |
 | `logo.svg` | Icono de la aplicación |
 | `ejemplo.txt` | Notas de ejemplo para probar |
 

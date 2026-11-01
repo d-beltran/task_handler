@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>__TITLE__ · Notas</title>
+<title>Notas</title>
 <style>
   :root {
     --bg: #fbf7ef; --fg: #3d3229; --muted: #a39482; --done: #bfb3a2; --line: #ece2d0;
@@ -20,7 +20,21 @@
          font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Ubuntu, sans-serif; }
   header { position: sticky; top: 0; z-index: 2; background: var(--bg); border-bottom: 1px solid var(--line);
            display: flex; align-items: center; gap: 8px; padding: 10px 24px; }
-  #status { margin-left: auto; color: var(--muted); font-size: 12px; min-width: 70px; text-align: right; }
+  #tabs { flex: 1; min-width: 0; display: flex; align-items: center; gap: 4px; overflow-x: auto; scrollbar-width: none; }
+  #tabs::-webkit-scrollbar { display: none; }
+  .tab { flex: none; display: flex; align-items: center; gap: 2px; max-width: 200px; padding: 3px 4px 3px 10px;
+         font-size: 13px; color: var(--muted); border: 1px solid transparent; border-radius: 6px;
+         cursor: pointer; user-select: none; white-space: nowrap; }
+  .tab:hover { background: var(--hover); }
+  .tab.active { color: var(--fg); background: var(--hover); border-color: var(--line); }
+  .tab-name { overflow: hidden; text-overflow: ellipsis; padding-right: 6px; }
+  .tab-rename { font: inherit; color: var(--fg); background: var(--bg); border: 1px solid var(--drop); border-radius: 4px;
+                outline: none; padding: 0 4px; margin-right: 4px; width: 140px; }
+  .tab-close { width: 18px; text-align: center; border-radius: 4px; line-height: 18px; opacity: 0; }
+  .tab:hover .tab-close, .tab.active .tab-close { opacity: .7; }
+  .tab-close:hover { opacity: 1 !important; background: var(--line); }
+  .tab-add { flex: none; border-color: transparent; padding: 1px 8px; color: var(--muted); }
+  #status { color: var(--muted); font-size: 12px; min-width: 70px; text-align: right; }
   #search { font: inherit; font-size: 13px; width: 220px; padding: 3px 10px; color: var(--fg); background: var(--bg);
             border: 1px solid var(--line); border-radius: 6px; outline: none; }
   #search:focus { border-color: var(--drop); }
@@ -90,21 +104,17 @@
                   font-size: 13px; cursor: pointer; user-select: none; display: flex; align-items: center; gap: 8px; }
   .archive-icon { width: 36px; height: 36px; image-rendering: pixelated; -webkit-user-drag: none; transition: transform .12s; }
   #archive-head:hover .archive-icon { transform: translateY(-2px) rotate(-3deg); }
-  #raw { width: 100%; height: calc(100vh - 140px); font: 14px/1.5 ui-monospace, "Ubuntu Mono", monospace;
-         background: var(--bg); color: var(--fg); border: 1px solid var(--line); border-radius: 6px; padding: 12px; tab-size: 4; }
   .hint { color: var(--muted); font-size: 12px; margin-top: 40px; }
   .hidden { display: none !important; }
 </style>
 </head>
 <body>
 <header>
+  <div id="tabs"></div>
   <span id="status"></span>
   <input id="search" type="search" placeholder="Buscar… (Ctrl+F)" spellcheck="false">
   <span id="search-count"></span>
   <button id="btn-new" title="Añadir un bloque nuevo arriba del todo">+ Bloque</button>
-  <button id="btn-collapse" title="Recoger todos los bloques">Recoger</button>
-  <button id="btn-expand" title="Desplegar todos los bloques">Desplegar</button>
-  <button id="btn-raw" title="Editar el TXT en crudo">TXT</button>
 </header>
 <main>
   <div id="tree">
@@ -115,14 +125,11 @@
     <p class="hint">Clic en una línea para escribir en ella · Enter: línea nueva (parte la línea donde está el cursor) ·
       ↑ / ↓: cambiar de línea · Backspace al principio / Supr al final: unir con la línea de al lado ·
       Escribir «- » al principio: convertir en tarea · Backspace al principio: quitar el reloj de espera o el checkbox ·
-      Tab / Shift+Tab: indentar · Esc: dejar de editar · Vaciar una línea la borra · Clic en el icono de un proyecto: desplegar/recoger · Mantén y arrastra el icono (o ⠿) para mover: arriba/abajo elige el hueco, izquierda/derecha la profundidad · Clic derecho en una línea para ponerla en espera · Clic derecho en la cabecera de un bloque para archivarlo · Ctrl+F: buscar · Ctrl+Z: deshacer · Ctrl+Shift+Z: rehacer</p>
+      Tab / Shift+Tab: indentar · Esc: dejar de editar · Vaciar una línea la borra · Clic en el icono de un proyecto: desplegar/recoger · Mantén y arrastra el icono (o ⠿) para mover: arriba/abajo elige el hueco, izquierda/derecha la profundidad · Clic derecho en una línea para ponerla en espera · Clic derecho en la cabecera de un bloque para archivarlo · Ctrl+F: buscar · Ctrl+Z: deshacer · Ctrl+Shift+Z: rehacer ·
+      Ctrl+T: abrir otra nota en una pestaña · Ctrl+Tab: cambiar de pestaña · Ctrl+W: cerrar la pestaña</p>
   </div>
   <div id="dropline" class="hidden"></div>
   <div id="ctxmenu" class="hidden"></div>
-  <div id="rawview" class="hidden">
-    <textarea id="raw" spellcheck="false"></textarea>
-    <p><button id="raw-save">Guardar</button> <button id="raw-cancel">Cancelar</button></p>
-  </div>
 </main>
 <script>
 "use strict";
@@ -147,7 +154,6 @@ const width = s => [...s].reduce((w, c) => w + (c === "\t" ? 4 : 1), 0);
 
 let rootA = mk("", ""), rootR = mk("", "");   // bloques activos / archivados
 let trailingNewline = true, unit = "    ";
-let mtime = null;
 
 function parse(text) {
   trailingNewline = text === "" || text.endsWith("\n");
@@ -182,10 +188,9 @@ function parse(text) {
   unit = unit || "    ";
 }
 
-// `lineOf` (opcional): se rellena con el número de línea de cada nodo, por id.
-function serialize(lineOf = null) {
+function serialize() {
   const out = [];
-  const emit = n => { lineOf?.set(n.id, out.length); out.push(n.blank ? "" : n.indent + n.text); n.children.forEach(emit); };
+  const emit = n => { out.push(n.blank ? "" : n.indent + n.text); n.children.forEach(emit); };
   normalizeSpacing(rootA); normalizeSpacing(rootR);
   rootA.children.forEach(emit);
   if (rootR.children.length) {
@@ -522,7 +527,7 @@ searchInput.addEventListener("keydown", e => {
   if (e.key === "Escape") { searchInput.value = ""; query = ""; render(); searchInput.blur(); }
 });
 document.addEventListener("keydown", e => {
-  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "f" && !rawMode) {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "f") {
     e.preventDefault();
     searchInput.focus(); searchInput.select();
   }
@@ -735,7 +740,7 @@ const DRAG_THRESHOLD = 4;   // px que hay que mover el ratón para que empiece e
 let suppressClick = false;
 
 function pressGrip(e, n, depth) {
-  if (e.button !== 0 || rawMode) return;
+  if (e.button !== 0) return;
   e.preventDefault();   // ni selección de texto ni arrastre nativo de la imagen
   drag = { node: n, depth, startX: e.clientX, startY: e.clientY, x: e.clientX, y: e.clientY,
            started: false, ghost: null, scrollLoop: null };
@@ -1087,8 +1092,8 @@ function makeEditor(n, parent) {
       if (from.length) { restore(from, to); return; }
       // Nada que deshacer en esta línea: se deshace el último cambio del fichero (p. ej. un Enter).
       done = true; editing = null;
-      if (isUndo) undoRedo(undoStack, redoStack, "deshacer");
-      else undoRedo(redoStack, undoStack, "rehacer");
+      if (isUndo) undoRedo(active.undo, active.redo, "deshacer");
+      else undoRedo(active.redo, active.undo, "rehacer");
     } else if (e.key === "Enter") {
       e.preventDefault();
       splitLine();
@@ -1187,135 +1192,233 @@ function api(path, body) {
   });
 }
 
-async function load() {
-  const { data } = await api("/api/file");
-  mtime = data.mtime;
-  current = data.text;
-  parse(data.text);
+// ---------- Pestañas ----------
+// Cada pestaña es un TXT con su propio árbol, historial de deshacer y scroll. El árbol de la
+// pestaña visible vive en rootA / rootR / trailingNewline / unit; las demás lo guardan en `doc`.
+let tabs = [], active = null;
+// `label`: nombre personalizado de la pestaña (vacío = el nombre del fichero).
+const mkTab = (path, label = "") => ({ path, file: path.split("/").pop(), label, mtime: null, current: "", undo: [], redo: [],
+                         doc: null, loaded: false, archiveOpen: false, scroll: 0 });
+const tabsEl = document.getElementById("tabs");
+const tabName = t => t.label || t.file;
+
+function renderTabs() {
+  const items = tabs.map(t => {
+    const tab = el("div", t === active ? "tab active" : "tab");
+    tab.title = t.path + " · doble clic: renombrar";
+    const name = el("span", "tab-name", tabName(t));
+    tab.append(name);
+    if (tabs.length > 1) {
+      const x = el("span", "tab-close", "×");
+      x.title = "Cerrar pestaña (Ctrl+W)";
+      x.onclick = e => { e.stopPropagation(); closeTab(t); };
+      tab.append(x);
+    }
+    tab.onclick = () => activate(t);
+    tab.onauxclick = e => { if (e.button === 1) closeTab(t); };   // clic con la rueda: cerrar
+    tab.ondblclick = () => renameTab(t, name);
+    tab.addEventListener("contextmenu", e => {
+      e.preventDefault();
+      e.stopPropagation();
+      const items = [["Renombrar", () => renameTab(t, name)]];
+      if (t.label) items.push(["Quitar el nombre", () => { t.label = ""; renderTabs(); persistTabs(); }]);
+      if (tabs.length > 1) items.push(["Cerrar", () => closeTab(t)]);
+      showMenu(e.clientX, e.clientY, items);
+    });
+    return tab;
+  });
+  const add = el("button", "tab-add", "+");
+  add.title = "Abrir otra nota (Ctrl+T)";
+  add.onclick = () => openTab();
+  tabsEl.replaceChildren(...items, add);
+  tabsEl.querySelector(".tab.active")?.scrollIntoView({ block: "nearest", inline: "nearest" });
+}
+// Las pestañas abiertas (y sus nombres) se recuerdan en .ultima_nota para la próxima vez.
+const persistTabs = () => api("/api/tabs/save", { tabs: tabs.map(t => ({ path: t.path, label: t.label })),
+                                                  active: tabs.indexOf(active) });
+
+// Cambia el nombre de la pestaña por un cuadro de texto: Enter guarda, Esc cancela.
+// Vacío vuelve al nombre del fichero; el TXT al que apunta no cambia.
+function renameTab(t, nameEl) {
+  const input = el("input", "tab-rename");
+  input.value = tabName(t);
+  input.spellcheck = false;
+  let finished = false;
+  const finish = save => {
+    if (finished) return;
+    finished = true;
+    if (save) {
+      const v = input.value.replace(/\s+/g, " ").trim();
+      t.label = v === t.file ? "" : v;
+      persistTabs();
+    }
+    renderTabs();
+  };
+  input.onkeydown = e => {
+    e.stopPropagation();
+    if (e.key === "Enter") { e.preventDefault(); finish(true); }
+    else if (e.key === "Escape") { e.preventDefault(); finish(false); }
+  };
+  input.onblur = () => finish(true);
+  ["click", "dblclick", "mousedown", "auxclick"].forEach(ev => input.addEventListener(ev, e => e.stopPropagation()));
+  nameEl.replaceWith(input);
+  input.focus();
+  input.select();
+}
+
+async function activate(t) {
+  if (!t) return;
+  const switching = t !== active;
+  if (switching) {
+    if (active) {
+      editing?.finish?.(true);   // guarda la línea que se estuviera editando
+      editing = null;
+      endDrag(); hideMenu();
+      active.doc = { rootA, rootR, trailingNewline, unit };
+      active.scroll = window.scrollY;
+      active.archiveOpen = archiveOpen;
+    }
+    active = t;
+    archiveOpen = t.archiveOpen;
+    setStatus("");
+  }
+  renderTabs();
+  persistTabs();
+  if (!switching) return;
+  if (!t.loaded) { await load(t); window.scrollTo(0, 0); return; }
+  if (t.doc) ({ rootA, rootR, trailingNewline, unit } = t.doc);
+  else parse(t.current);
   render();
+  window.scrollTo(0, t.scroll);
+  // Por si el TXT ha cambiado desde fuera mientras la pestaña no se veía.
+  const { data } = await api("/api/mtime", { file: t.path });
+  if (t === active && !busy() && data.mtime !== t.mtime) { await load(t); setStatus("recargado"); }
+}
+
+async function closeTab(t = active) {
+  if (tabs.length < 2 || !tabs.includes(t)) return;
+  const i = tabs.indexOf(t);
+  if (t === active) {
+    editing?.finish?.(true);
+    editing = null;
+    endDrag(); hideMenu();
+    active = null;
+    tabs.splice(i, 1);
+    await activate(tabs[Math.min(i, tabs.length - 1)]);
+  } else {
+    tabs.splice(i, 1);
+    renderTabs();
+    persistTabs();
+  }
+}
+
+let choosing = false;
+async function openTab() {
+  if (choosing) return;
+  choosing = true;
+  try {
+    const { data } = await api("/api/choose");
+    if (!data.path) return;
+    let t = tabs.find(x => x.path === data.path);
+    if (!t) { t = mkTab(data.path); tabs.splice(tabs.indexOf(active) + 1, 0, t); }
+    await activate(t);
+  } finally {
+    choosing = false;
+  }
+}
+
+function cycleTab(dir) {
+  if (tabs.length > 1) activate(tabs[(tabs.indexOf(active) + dir + tabs.length) % tabs.length]);
+}
+
+async function load(t = active) {
+  const { data } = await api("/api/read", { file: t.path });
+  t.mtime = data.mtime;
+  t.current = data.text;
+  t.loaded = true;
+  t.doc = null;
+  if (t === active) { parse(data.text); render(); }
 }
 
 // ---------- Guardado y deshacer (Ctrl+Z / Ctrl+Shift+Z) ----------
-// El historial son versiones completas del TXT; vive solo mientras la ventana está abierta.
-let current = "";          // el TXT tal y como está guardado
-const undoStack = [], redoStack = [];
+// El historial son versiones completas del TXT (una lista por pestaña); vive solo mientras la ventana está abierta.
 const MAX_UNDO = 300;
 
 function changed() {
   render();
-  const text = serialize();
-  if (text === current) return;
-  undoStack.push(current);
-  if (undoStack.length > MAX_UNDO) undoStack.shift();
-  redoStack.length = 0;
-  current = text;
-  save(text);
+  const t = active, text = serialize();
+  if (text === t.current) return;
+  t.undo.push(t.current);
+  if (t.undo.length > MAX_UNDO) t.undo.shift();
+  t.redo.length = 0;
+  t.current = text;
+  save(t, text);
 }
 
 function undoRedo(from, to, label) {
   if (!from.length) { setStatus(`nada que ${label}`); return; }
-  to.push(current);
-  current = from.pop();
-  parse(current);
+  const t = active;
+  to.push(t.current);
+  t.current = from.pop();
+  parse(t.current);
   render();
-  save(current, label === "deshacer" ? "deshecho ↶" : "rehecho ↷");
+  save(t, t.current, label === "deshacer" ? "deshecho ↶" : "rehecho ↷");
 }
 
 document.addEventListener("keydown", e => {
   // Al escribir en una línea o en el buscador, Ctrl+Z es el del propio cuadro de texto.
-  if (!(e.ctrlKey || e.metaKey) || editing || rawMode || document.activeElement === searchInput) return;
+  if (!(e.ctrlKey || e.metaKey) || editing || !active || document.activeElement === searchInput) return;
   const k = e.key.toLowerCase();
-  if (k === "z" && !e.shiftKey) { e.preventDefault(); undoRedo(undoStack, redoStack, "deshacer"); }
-  else if ((k === "z" && e.shiftKey) || k === "y") { e.preventDefault(); undoRedo(redoStack, undoStack, "rehacer"); }
+  if (k === "z" && !e.shiftKey) { e.preventDefault(); undoRedo(active.undo, active.redo, "deshacer"); }
+  else if ((k === "z" && e.shiftKey) || k === "y") { e.preventDefault(); undoRedo(active.redo, active.undo, "rehacer"); }
 });
 
+// Los guardados van en cola, cada uno al TXT de su pestaña (aunque ya no sea la que se ve).
 let saving = Promise.resolve();
 let pendingSaves = 0;
-function save(text, doneLabel = "guardado ✓") {
+function save(t, text, doneLabel = "guardado ✓") {
   pendingSaves++;
   saving = saving.then(async () => {
     setStatus("guardando…");
-    const { status, data } = await api("/api/file", { text, mtime });
+    const { status, data } = await api("/api/write", { file: t.path, text, mtime: t.mtime });
     if (status === 409) {
-      endDrag();
-      alert("El TXT se ha modificado desde fuera. Se recarga la versión del disco (tu último cambio no se ha guardado).");
-      mtime = data.mtime; current = data.text; parse(data.text); render();
+      if (t === active) endDrag();
+      alert(`«${tabName(t)}» se ha modificado desde fuera. Se recarga la versión del disco (tu último cambio no se ha guardado).`);
+      t.mtime = data.mtime; t.current = data.text; t.doc = null;
+      if (t === active) { parse(data.text); render(); }
       setStatus("recargado");
-    } else {
-      mtime = data.mtime;
+    } else if (status === 200) {
+      t.mtime = data.mtime;
       setStatus(doneLabel);
-    }
+    } else throw new Error(data.error);
   }).catch(() => setStatus("⚠ error al guardar")).finally(() => { pendingSaves--; });
 }
 
 // Si editas el TXT con otro programa, la interfaz se actualiza sola.
-const busy = () => editing || rawMode || drag || pendingSaves > 0;
+const busy = () => editing || drag || pendingSaves > 0;
 setInterval(async () => {
-  if (busy()) return;
-  const { data } = await api("/api/mtime");
-  if (!busy() && data.mtime !== mtime) { await load(); setStatus("recargado"); }
+  const t = active;
+  if (!t?.loaded || busy()) return;
+  const { data } = await api("/api/mtime", { file: t.path });
+  if (t === active && !busy() && data.mtime !== t.mtime) { await load(t); setStatus("recargado"); }
 }, 2000);
 
 // ---------- Botones ----------
-let rawMode = false, treeScroll = 0;
-// Primera línea del árbol visible bajo la cabecera, para abrir el TXT a esa altura.
-function topVisibleId() {
-  const headerBottom = document.querySelector("header").getBoundingClientRect().bottom;
-  const row = [...document.querySelectorAll("#tree .row")].find(r => r.getBoundingClientRect().bottom > headerBottom);
-  return row && Number(row.parentElement.dataset.id);
-}
-function setRaw(on) {
-  const id = on ? topVisibleId() : null;
-  rawMode = on;
-  if (on) treeScroll = window.scrollY;
-  document.getElementById("tree").classList.toggle("hidden", on);
-  document.getElementById("rawview").classList.toggle("hidden", !on);
-  if (on) {
-    const t = document.getElementById("raw"), lineOf = new Map();
-    t.value = serialize(lineOf);
-    window.scrollTo(0, 0);
-    const line = lineOf.get(id) || 0;
-    const pos = t.value.split("\n").slice(0, line).reduce((p, l) => p + l.length + 1, 0);
-    // Altura del texto anterior a esa línea (contando las que se parten): se mide
-    // con el textarea encogido, así scrollHeight es solo lo que ocupa ese trozo.
-    const full = t.value, height = t.style.height;
-    t.value = full.slice(0, pos - 1); t.style.height = "0";
-    const offset = pos ? t.scrollHeight - parseFloat(getComputedStyle(t).paddingBottom) : 0;
-    t.value = full; t.style.height = height;
-    t.setSelectionRange(pos, pos);
-    t.focus({ preventScroll: true });
-    t.scrollTop = offset - parseFloat(getComputedStyle(t).paddingTop);
-  } else {
-    window.scrollTo(0, treeScroll);
-  }
-}
-document.getElementById("btn-raw").onclick = () => setRaw(!rawMode);
-document.getElementById("raw-cancel").onclick = () => setRaw(false);
-document.getElementById("raw-save").onclick = () => {
-  parse(document.getElementById("raw").value);
-  setRaw(false);
-  changed();
-};
-document.getElementById("raw").addEventListener("keydown", e => {
-  if (e.key === "Tab") { e.preventDefault(); document.execCommand("insertText", false, "\t"); }
-});
 document.getElementById("archive-head").onclick = () => { archiveOpen = !archiveOpen; render(); };
 document.getElementById("btn-new").onclick = () => {
+  if (!active?.loaded) return;
   const n = mk("", "");
   rootA.children.unshift(n);
   editing = { node: n, isNew: true };
   window.scrollTo(0, 0);
   render();
 };
-const setAllTop = (collapse) => {
-  for (const n of [...visible(rootA), ...visible(rootR)])
-    setCollapsed(n, collapse && visible(n).length > 0);
-  changed();
-};
-document.getElementById("btn-collapse").onclick = () => setAllTop(true);
-document.getElementById("btn-expand").onclick = () => setAllTop(false);
 
-load();
+(async () => {
+  const { data } = await api("/api/tabs");
+  tabs = data.tabs.map(t => mkTab(t.path, t.label));
+  await activate(tabs[data.active] || tabs[0]);
+})();
 </script>
 </body>
 </html>

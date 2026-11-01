@@ -4,14 +4,14 @@
 Uso:
     notas.py [mis_notas.txt]
 
-Sin argumento, pregunta qué fichero abrir. Todos los cambios se guardan
-directamente en el TXT (y al arrancar se deja una copia en <fichero>.bak).
+Sin argumento, vuelve a abrir las pestañas de la última vez (o pregunta qué fichero
+abrir). Con argumento, lo añade como pestaña. Todos los cambios se guardan
+directamente en el TXT (y al abrirlo se deja una copia en <fichero>.bak).
 
 Requiere los paquetes de Ubuntu python3-gi y gir1.2-webkit2-4.0
 (vienen instalados por defecto en Ubuntu de escritorio).
 """
 import hashlib
-import html
 import json
 import os
 import shutil
@@ -39,7 +39,9 @@ HERE = Path(__file__).resolve().parent
 DATA_HOME = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share")
 DESKTOP_FILE = DATA_HOME / "applications/notas.desktop"
 ICON_DIR = DATA_HOME / "notas"
-LAST_FILE = HERE / ".ultima_nota"  # ruta del último TXT abierto (está en .gitignore)
+# Pestañas abiertas, una por línea: "[* ]ruta[<tab>nombre]". "* " marca la activa y el nombre
+# personalizado (si lo hay) va tras un tabulador. Está en .gitignore.
+LAST_FILE = HERE / ".ultima_nota"
 
 
 def install_desktop_file():
@@ -112,9 +114,13 @@ def open_external(target):
 
 
 class NotesWindow(Gtk.Window):
-    def __init__(self, path):
-        super().__init__(title=f"{path.name} — Notas")
-        self.notes = NotesFile(path)
+    def __init__(self, paths, active, labels):
+        super().__init__(title="Notas")
+        self.tabs = [str(p) for p in paths]   # pestañas abiertas, en orden
+        self.active = active
+        self.labels = labels                  # ruta → nombre personalizado de la pestaña
+        self.files = {str(p): NotesFile(p) for p in paths}   # todo TXT abierto en esta sesión
+        self.update_title()
         self.set_default_size(920, 820)
         self.set_icon_from_file(str(HERE / "logo.svg"))
 
@@ -126,8 +132,7 @@ class NotesWindow(Gtk.Window):
         self.webview.connect("context-menu", lambda *a: True)  # sin menú "Recargar/Inspeccionar"
         self.add(self.webview)
 
-        page = (HERE / "ui.html").read_text(encoding="utf-8").replace("__TITLE__", html.escape(path.name))
-        self.webview.load_html(page, "notas://app/")
+        self.webview.load_html((HERE / "ui.html").read_text(encoding="utf-8"), "notas://app/")
 
         self.connect("key-press-event", self.on_key)
         self.connect("destroy", Gtk.main_quit)
@@ -135,30 +140,67 @@ class NotesWindow(Gtk.Window):
     # --- Peticiones desde la interfaz (JS) ---
     def on_message(self, _manager, js_result):
         msg = json.loads(js_result.get_js_value().to_string())
+        if msg["path"] == "/api/choose":
+            # El diálogo se abre fuera de este callback (que llega del proceso de la página).
+            GLib.idle_add(self.choose_tab, msg["id"])
+            return
         try:
-            status, data = self.handle(msg["path"], msg.get("body"))
+            status, data = self.handle(msg["path"], msg.get("body") or {})
         except Exception as e:  # noqa: BLE001 - se informa a la interfaz
             status, data = 500, {"error": str(e)}
-        script = f"__reply({int(msg['id'])}, {status}, {json.dumps(data)});"
+        self.reply(msg["id"], status, data)
+
+    def reply(self, msg_id, status, data):
+        self.run_js(f"__reply({int(msg_id)}, {status}, {json.dumps(data)});")
+
+    def run_js(self, script):
         if hasattr(self.webview, "evaluate_javascript"):
             self.webview.evaluate_javascript(script, -1, None, None, None, None, None)
         else:
             self.webview.run_javascript(script, None, None, None)
 
     def handle(self, path, body):
-        if path == "/api/file" and body is None:
-            return 200, self.notes.read()
-        if path == "/api/file":
-            # Si el TXT se modificó por fuera desde la última lectura, no lo pisamos.
-            if body.get("mtime") != self.notes.mtime():
-                return 409, self.notes.read()
-            return 200, {"mtime": self.notes.write(body["text"])}
-        if path == "/api/mtime":
-            return 200, {"mtime": self.notes.mtime()}
+        if path == "/api/tabs":
+            return 200, {"tabs": [{"path": t, "label": self.labels.get(t, "")} for t in self.tabs],
+                         "active": self.active}
+        if path == "/api/tabs/save":
+            tabs = [t for t in body["tabs"] if t["path"] in self.files]
+            self.tabs = [t["path"] for t in tabs]
+            self.labels = {t["path"]: t["label"].strip() for t in tabs if t.get("label", "").strip()}
+            self.active = max(0, min(int(body.get("active", 0)), len(self.tabs) - 1))
+            save_tabs(self.tabs, self.active, self.labels)
+            self.update_title()
+            return 200, {"ok": True}
         if path == "/api/open":
             open_external(str(body.get("target", "")))
             return 200, {"ok": True}
+        notes = self.files.get(body.get("file"))
+        if notes is None:
+            return 404, {"error": "fichero no abierto"}
+        if path == "/api/read":
+            return 200, notes.read()
+        if path == "/api/write":
+            # Si el TXT se modificó por fuera desde la última lectura, no lo pisamos.
+            if body.get("mtime") != notes.mtime():
+                return 409, notes.read()
+            return 200, {"mtime": notes.write(body["text"])}
+        if path == "/api/mtime":
+            return 200, {"mtime": notes.mtime()}
         return 404, {"error": "not found"}
+
+    def choose_tab(self, msg_id):
+        """Pregunta qué TXT abrir en una pestaña nueva (desde la carpeta de la pestaña activa)."""
+        folder = Path(self.tabs[self.active]).parent if self.tabs else None
+        path = choose_file(self, folder)
+        if path is not None:
+            prepare(path)
+            self.files.setdefault(str(path), NotesFile(path))
+        self.reply(msg_id, 200, {"path": str(path) if path else None})
+        return False
+
+    def update_title(self):
+        name = (self.labels.get(self.tabs[self.active]) or Path(self.tabs[self.active]).name) if self.tabs else ""
+        self.set_title(f"{name} — Notas" if name else "Notas")
 
     # --- Ningún link navega dentro de la ventana: se abren fuera ---
     def on_decide_policy(self, _webview, decision, decision_type):
@@ -174,8 +216,23 @@ class NotesWindow(Gtk.Window):
 
     def on_key(self, _widget, event):
         ctrl = event.state & Gdk.ModifierType.CONTROL_MASK
-        if ctrl and event.keyval in (Gdk.KEY_q, Gdk.KEY_w):
+        shift = event.state & Gdk.ModifierType.SHIFT_MASK
+        if ctrl and event.keyval == Gdk.KEY_q:
             self.destroy()
+            return True
+        if ctrl and event.keyval == Gdk.KEY_w:
+            # Cierra la pestaña; con una sola, la ventana.
+            if len(self.tabs) > 1:
+                self.run_js("closeTab()")
+            else:
+                self.destroy()
+            return True
+        if ctrl and event.keyval == Gdk.KEY_t:
+            self.run_js("openTab()")
+            return True
+        if ctrl and event.keyval in (Gdk.KEY_Tab, Gdk.KEY_ISO_Left_Tab, Gdk.KEY_Page_Up, Gdk.KEY_Page_Down):
+            back = event.keyval in (Gdk.KEY_ISO_Left_Tab, Gdk.KEY_Page_Up) or bool(shift)
+            self.run_js(f"cycleTab({-1 if back else 1})")
             return True
         if ctrl and event.keyval in (Gdk.KEY_plus, Gdk.KEY_equal):
             self.webview.set_zoom_level(self.webview.get_zoom_level() + 0.1)
@@ -186,25 +243,58 @@ class NotesWindow(Gtk.Window):
         return False
 
 
-def choose_file():
-    dialog = Gtk.FileChooserDialog(title="Abrir notas", action=Gtk.FileChooserAction.OPEN)
+def choose_file(parent=None, folder=None):
+    dialog = Gtk.FileChooserDialog(title="Abrir notas", transient_for=parent, action=Gtk.FileChooserAction.OPEN)
+    if folder:
+        dialog.set_current_folder(str(folder))
     dialog.add_buttons("Cancelar", Gtk.ResponseType.CANCEL, "Abrir", Gtk.ResponseType.OK)
     text_filter = Gtk.FileFilter()
     text_filter.set_name("Ficheros de texto")
     text_filter.add_mime_type("text/plain")
     dialog.add_filter(text_filter)
-    path = Path(dialog.get_filename()) if dialog.run() == Gtk.ResponseType.OK else None
+    path = Path(dialog.get_filename()).resolve() if dialog.run() == Gtk.ResponseType.OK else None
     dialog.destroy()
     return path
 
 
-def last_opened():
-    """El último TXT abierto, si sigue existiendo."""
+def prepare(path):
+    """Al abrir un TXT se deja una copia en <fichero>.bak (o se crea vacío si no existe)."""
+    if path.exists():
+        shutil.copy2(path, path.with_name(path.name + ".bak"))
+    else:
+        path.touch()
+
+
+def remembered_tabs():
+    """Las pestañas abiertas la última vez (las que siguen existiendo), cuál era la activa
+    y sus nombres personalizados (ruta → nombre)."""
     try:
-        path = Path(LAST_FILE.read_text().strip())
+        lines = LAST_FILE.read_text(encoding="utf-8").splitlines()
     except OSError:
-        return None
-    return path if path.is_file() else None
+        return [], 0, {}
+    tabs, active, labels = [], 0, {}
+    for line in lines:
+        mark = line.startswith("* ")
+        path, _, label = (line[2:] if mark else line).partition("\t")
+        path = Path(path.strip())
+        if path.name and path.is_file() and path not in tabs:
+            if mark:
+                active = len(tabs)
+            tabs.append(path)
+            if label.strip():
+                labels[str(path)] = label.strip()
+    return tabs, active, labels
+
+
+def save_tabs(tabs, active, labels):
+    lines = []
+    for i, t in enumerate(tabs):
+        label = labels.get(str(t), "")
+        lines.append(f"{'* ' if i == active else ''}{t}{chr(9) + label if label else ''}\n")
+    try:
+        LAST_FILE.write_text("".join(lines), encoding="utf-8")
+    except OSError:
+        pass
 
 
 def main():
@@ -212,21 +302,21 @@ def main():
     GLib.set_prgname("notas")
     Gdk.set_program_class("notas")
     install_desktop_file()
+    tabs, active, labels = remembered_tabs()
     if len(sys.argv) > 1:
         path = Path(sys.argv[1]).expanduser().resolve()
-    else:
-        path = last_opened() or choose_file()
-    if path is None:
-        return
-    try:
-        LAST_FILE.write_text(str(path) + "\n")
-    except OSError:
-        pass
-    if path.exists():
-        shutil.copy2(path, path.with_name(path.name + ".bak"))
-    else:
-        path.touch()
-    NotesWindow(path).show_all()
+        if path not in tabs:
+            tabs.append(path)
+        active = tabs.index(path)
+    if not tabs:
+        path = choose_file()
+        if path is None:
+            return
+        tabs, active = [path], 0
+    for path in tabs:
+        prepare(path)
+    save_tabs(tabs, active, labels)
+    NotesWindow(tabs, active, labels).show_all()
     Gtk.main()
 
 
