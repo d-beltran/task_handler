@@ -39,6 +39,7 @@ HERE = Path(__file__).resolve().parent
 DATA_HOME = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share")
 DESKTOP_FILE = DATA_HOME / "applications/notas.desktop"
 ICON_DIR = DATA_HOME / "notas"
+LAST_FILE = HERE / ".ultima_nota"  # ruta del último TXT abierto (está en .gitignore)
 
 
 def install_desktop_file():
@@ -197,14 +198,30 @@ def choose_file():
     return path
 
 
+def last_opened():
+    """El último TXT abierto, si sigue existiendo."""
+    try:
+        path = Path(LAST_FILE.read_text().strip())
+    except OSError:
+        return None
+    return path if path.is_file() else None
+
+
 def main():
     # Nombre de la ventana para el sistema: así el dock la asocia con notas.desktop.
     GLib.set_prgname("notas")
     Gdk.set_program_class("notas")
     install_desktop_file()
-    path = Path(sys.argv[1]).expanduser().resolve() if len(sys.argv) > 1 else choose_file()
+    if len(sys.argv) > 1:
+        path = Path(sys.argv[1]).expanduser().resolve()
+    else:
+        path = last_opened() or choose_file()
     if path is None:
         return
+    try:
+        LAST_FILE.write_text(str(path) + "\n")
+    except OSError:
+        pass
     if path.exists():
         shutil.copy2(path, path.with_name(path.name + ".bak"))
     else:

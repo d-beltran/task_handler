@@ -46,7 +46,7 @@ Un gestor de notas minimalista para Ubuntu que trabaja directamente sobre un fic
 ## Uso
 
 ```bash
-./notas.py mis_notas.txt     # sin argumento, pregunta qué fichero abrir
+./notas.py mis_notas.txt     # sin argumento, abre la última nota (o pregunta cuál, la primera vez)
 ```
 
 No necesita instalar nada en Ubuntu de escritorio: usa Python 3, GTK y WebKit del sistema
