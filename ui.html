@@ -36,6 +36,10 @@
   .row { display: flex; align-items: flex-start; gap: 6px; padding: 1px 4px; border-radius: 5px; }
   .row:hover { background: var(--hover); }
   .node.dragging { opacity: .4; }
+  body.is-dragging, body.is-dragging * { cursor: grabbing !important; user-select: none; }
+  #dragghost { position: fixed; z-index: 6; pointer-events: none; opacity: .85; background: var(--bg);
+               border-radius: 5px; box-shadow: 0 4px 14px rgba(0,0,0,.25); }
+  #dragghost .handle { opacity: 1; }
   #dropline { position: absolute; height: 2px; background: var(--drop); border-radius: 1px; pointer-events: none; z-index: 5; }
   #ctxmenu { position: fixed; z-index: 10; background: var(--bg); border: 1px solid var(--line); border-radius: 6px;
              box-shadow: 0 4px 16px rgba(0,0,0,.25); padding: 4px; min-width: 160px; font-size: 13px; }
@@ -111,7 +115,7 @@
     <p class="hint">Clic en una línea para escribir en ella · Enter: línea nueva (parte la línea donde está el cursor) ·
       ↑ / ↓: cambiar de línea · Backspace al principio / Supr al final: unir con la línea de al lado ·
       Escribir «- » al principio: convertir en tarea · Backspace al principio: quitar el reloj de espera o el checkbox ·
-      Tab / Shift+Tab: indentar · Esc: dejar de editar · Vaciar una línea la borra · Clic en el icono de un proyecto: desplegar/recoger · Mantén y arrastra el icono (o ⠿) para reordenar · Clic derecho en una línea para ponerla en espera · Clic derecho en la cabecera de un bloque para archivarlo · Ctrl+F: buscar · Ctrl+Z: deshacer · Ctrl+Shift+Z: rehacer</p>
+      Tab / Shift+Tab: indentar · Esc: dejar de editar · Vaciar una línea la borra · Clic en el icono de un proyecto: desplegar/recoger · Mantén y arrastra el icono (o ⠿) para mover: arriba/abajo elige el hueco, izquierda/derecha la profundidad · Clic derecho en una línea para ponerla en espera · Clic derecho en la cabecera de un bloque para archivarlo · Ctrl+F: buscar · Ctrl+Z: deshacer · Ctrl+Shift+Z: rehacer</p>
   </div>
   <div id="dropline" class="hidden"></div>
   <div id="ctxmenu" class="hidden"></div>
@@ -457,7 +461,7 @@ function pileFor(n) {
 // ---------- Render ----------
 let archiveOpen = false;
 let editing = null;      // {node, isNew}
-let drag = null;         // {node, parent}
+let drag = null;         // arrastre en curso (ver "Drag and drop")
 
 function el(tag, cls, text) {
   const e = document.createElement(tag);
@@ -615,6 +619,8 @@ function renderNode(n, parent, depth, showAll = false) {
   const folded = depth === 0 && !query && kids.length > 0 && isCollapsed(n);
   const wrap = el("div", "node");
   wrap.dataset.id = n.id;
+  wrap.dataset.depth = depth;
+  if (drag?.started && drag.node === n) wrap.classList.add("dragging");
   if (depth === 0) wrap.classList.add("top");
   if (parent === rootR) wrap.classList.add("archived");
   if (isComment(n)) wrap.classList.add("comment");
@@ -633,14 +639,15 @@ function renderNode(n, parent, depth, showAll = false) {
     // El icono del proyecto: clic = desplegar/recoger, mantener y arrastrar = mover.
     const pile = el("img", "pile");
     pile.src = pileFor(n);
-    pile.draggable = true;
+    pile.draggable = false;
+    pile.addEventListener("mousedown", e => pressGrip(e, n, depth));
     pile.title = `${countLines(n)} líneas · clic: ${folded ? "desplegar" : "recoger"} · arrastrar: mover`;
     pile.onclick = toggleFold;
     row.append(pile);
   } else {
     const handle = el("span", "handle", "⠿");
-    handle.title = "Arrastrar para reordenar";
-    handle.draggable = true;
+    handle.title = "Arrastrar para mover";
+    handle.addEventListener("mousedown", e => pressGrip(e, n, depth));
     row.append(handle);
   }
 
@@ -711,21 +718,6 @@ function renderNode(n, parent, depth, showAll = false) {
     showMenu(e.clientX, e.clientY, items);
   });
 
-  row.addEventListener("dragstart", e => {
-    e.stopPropagation();
-    drag = { node: n, parent };
-    e.dataTransfer.effectAllowed = "move";
-    e.dataTransfer.setData("text/plain", n.text);
-    // Se arrastra desde el icono / ⠿ (siempre arrastrables), pero la imagen es la fila entera.
-    const r = row.getBoundingClientRect();
-    e.dataTransfer.setDragImage(row, e.clientX - r.left, e.clientY - r.top);
-    wrap.classList.add("dragging");
-  });
-  row.addEventListener("dragend", () => {
-    wrap.classList.remove("dragging");
-    endDrag();
-  });
-
   if (shownKids.length && !folded) {
     const box = el("div", "children");
     box.append(...shownKids.map(c => renderNode(c, n, depth + 1, all)));
@@ -735,75 +727,193 @@ function renderNode(n, parent, depth, showAll = false) {
 }
 
 // ---------- Drag and drop ----------
-// Solo cuenta la altura del ratón: el elemento se coloca entre sus hermanos
-// (mismo nivel) según por encima / debajo de la mitad de cada uno quede el ratón.
+// Hecho a mano con eventos de ratón (el drag and drop nativo de WebKitGTK falla a ratos).
+// La altura del ratón elige el hueco entre dos líneas y el desplazamiento horizontal la profundidad:
+// el elemento puede acabar a cualquier nivel (dentro de otro, sacado fuera, en otro bloque…).
 const dropLine = document.getElementById("dropline");
+const DRAG_THRESHOLD = 4;   // px que hay que mover el ratón para que empiece el arrastre (si no, es un clic)
+let suppressClick = false;
 
-function dropTarget(y) {
-  const sibs = visible(drag.parent).filter(c => c !== drag.node)
-    .map(c => ({ node: c, wrap: document.querySelector(`.node[data-id="${c.id}"]`) }))
-    .filter(s => s.wrap);
-  if (!sibs.length) return null;
-  for (const s of sibs) {
-    const r = s.wrap.getBoundingClientRect();
-    if (y < r.top + r.height / 2) return { before: s.node, rect: r, y: r.top };
-  }
-  const r = sibs[sibs.length - 1].wrap.getBoundingClientRect();
-  return { before: null, rect: r, y: r.bottom };
+function pressGrip(e, n, depth) {
+  if (e.button !== 0 || rawMode) return;
+  e.preventDefault();   // ni selección de texto ni arrastre nativo de la imagen
+  drag = { node: n, depth, startX: e.clientX, startY: e.clientY, x: e.clientX, y: e.clientY,
+           started: false, ghost: null, scrollLoop: null };
 }
 
-function updateDropLine(y) {
-  const t = dropTarget(y);
+const wrapOf = n => document.querySelector(`#tree .node[data-id="${n.id}"]`);
+const rowOf = w => w.querySelector(":scope > .row");
+
+function beginDrag() {
+  // Si se estaba editando una línea, se guarda antes (esto vuelve a pintar el árbol).
+  editing?.finish?.(true);
+  drag.started = true;
+  hideMenu();
+  // id → nodo, para no recorrer el árbol en cada movimiento del ratón.
+  drag.byId = new Map();
+  const index = m => { drag.byId.set(m.id, m); m.children.forEach(index); };
+  [rootA, rootR].forEach(index);
+  const wrap = wrapOf(drag.node);
+  if (!wrap) { endDrag(); return; }
+  wrap.classList.add("dragging");
+  document.body.classList.add("is-dragging");
+  const r = rowOf(wrap).getBoundingClientRect();
+  drag.offX = drag.startX - r.left;
+  drag.offY = drag.startY - r.top;
+  const ghost = el("div");
+  ghost.id = "dragghost";
+  ghost.append(rowOf(wrap).cloneNode(true));
+  ghost.style.width = `${r.width}px`;
+  document.body.append(ghost);
+  drag.ghost = ghost;
+  drag.scrollLoop = requestAnimationFrame(autoScroll);
+}
+
+// Hueco y profundidad donde caería el elemento con el ratón en (x, y), o null.
+function dropTarget(x, y) {
+  const sections = [["active", rootA], ["archived", rootR]].map(([id, root]) => ({
+    root,
+    rows: [...document.querySelectorAll(`#${id} .node`)]
+      .filter(w => !w.closest(".node.dragging"))
+      .map(w => ({ wrap: w, node: drag.byId.get(Number(w.dataset.id)), depth: Number(w.dataset.depth),
+                   rect: rowOf(w).getBoundingClientRect() }))
+      .filter(r => r.node),
+  })).filter(s => s.rows.length);
+  if (!sections.length) return null;
+  // Entre activos y archivados: manda la mitad del espacio que los separa.
+  let sec = sections[0];
+  if (sections.length > 1) {
+    const [a, b] = sections;
+    sec = y < (a.rows[a.rows.length - 1].rect.bottom + b.rows[0].rect.top) / 2 ? a : b;
+  }
+  const rows = sec.rows;
+  let i = rows.findIndex(r => y < r.rect.top + r.rect.height / 2);
+  if (i < 0) i = rows.length;
+  const above = rows[i - 1], below = rows[i];
+
+  // Posición horizontal de cada profundidad posible en este hueco.
+  const lefts = [];
+  if (above) {
+    let w = above.wrap;
+    for (let k = above.depth; k >= 0 && w; k--) {
+      lefts[k] = rowOf(w).getBoundingClientRect().left;
+      w = w.parentElement.closest(".node");
+    }
+    const child = above.wrap.querySelector(":scope > .children > .node:not(.dragging)");
+    lefts[above.depth + 1] = child ? rowOf(child).getBoundingClientRect().left
+                                   : lefts[above.depth] + (above.depth === 0 ? 32 : 27);
+  } else lefts[0] = below.rect.left;
+  // Por arriba, como mucho dentro de la línea de encima; por abajo, la de debajo no puede cambiar de padre.
+  const maxD = above ? above.depth + 1 : 0;
+  const minD = Math.min(below ? below.depth : 0, maxD);
+  // Se elige la profundidad cuya columna queda más cerca del borde izquierdo de la fila arrastrada.
+  const left = x - drag.offX;
+  let depth = minD;
+  for (let d = minD; d <= maxD; d++) if (Math.abs(lefts[d] - left) < Math.abs(lefts[depth] - left)) depth = d;
+
+  const lineY = above && below ? (above.rect.bottom + below.rect.top) / 2 : above ? above.rect.bottom : below.rect.top;
+  const right = Math.max(...rows.map(r => r.rect.right));
+  return { root: sec.root, above: above?.node, aboveDepth: above?.depth, depth, y: lineY, left: lefts[depth], right };
+}
+
+function updateDrag() {
+  if (!drag?.started) return;
+  drag.ghost.style.left = `${drag.x - drag.offX}px`;
+  drag.ghost.style.top = `${drag.y - drag.offY}px`;
+  const t = dropTarget(drag.x, drag.y);
   dropLine.classList.toggle("hidden", !t);
   // Coordenadas de documento (no de ventana): así la barra se mueve con el contenido al hacer scroll.
-  if (t) Object.assign(dropLine.style, { top: `${t.y + window.scrollY - 1}px`,
-                                         left: `${t.rect.left + window.scrollX}px`, width: `${t.rect.width}px` });
+  if (t) Object.assign(dropLine.style, { top: `${t.y + window.scrollY - 1}px`, left: `${t.left + window.scrollX}px`,
+                                         width: `${Math.max(t.right - t.left, 40)}px` });
 }
 
-// El navegador también hace scroll por su cuenta al arrastrar cerca del borde: recalcular la barra.
-document.addEventListener("scroll", () => { if (drag && dragY !== null) updateDropLine(dragY); });
+function applyDrop(t) {
+  const n = drag.node;
+  const oldParent = findParent(n);
+  if (!oldParent) return;
+  removeFrom(oldParent, n);
+  let parent, index;
+  if (!t.above) {
+    parent = t.root; index = 0;
+  } else if (t.depth === t.aboveDepth + 1) {
+    parent = t.above; index = 0;                    // primera línea dentro de la de encima
+    if (isCollapsed(parent)) setCollapsed(parent, false);
+  } else {
+    let a = t.above;                                // justo detrás del antepasado que está a esa profundidad
+    for (let k = t.aboveDepth; k > t.depth; k--) a = findParent(a);
+    parent = findParent(a);
+    index = parent.children.indexOf(a) + 1;
+  }
+  const isRoot = p => p === rootA || p === rootR;
+  if (!isRoot(parent)) {
+    // Un bloque que pasa a ir dentro de otro deja atrás su línea en blanco de separación y su marca de recogido.
+    if (isRoot(oldParent)) while (n.children.length && n.children[n.children.length - 1].blank) n.children.pop();
+    if (isCollapsed(n)) setCollapsed(n, false);
+  }
+  const sib = visible(parent)[0];
+  reindent(n, isRoot(parent) ? "" : sib ? sib.indent : parent.indent + unit);
+  parent.children.splice(index, 0, n);
+  if (parent === rootR && oldParent !== rootR) setArchivedDate(n, today());
+  else if (parent !== rootR && archivedDate(n)) setArchivedDate(n, "");
+  changed();
+}
 
 // Auto-scroll: con el ratón cerca del borde superior / inferior de la ventana,
 // la página se desplaza en esa dirección (más rápido cuanto más cerca del borde).
-const EDGE = 60, MAX_SPEED = 20;
-let dragY = null, scrollLoop = null;
-
+// Hacia arriba solo con el ratón sobre la cabecera fija (no sobre las líneas que hay justo debajo,
+// para poder soltar ahí sin que la página se vaya sola hasta el principio); hacia abajo, en el borde inferior.
+// No arranca hasta que el ratón ha estado fuera de esas zonas (por si el arrastre empieza en una de ellas).
+const EDGE = 40, MAX_SPEED = 20;
 function autoScroll() {
-  if (!drag || dragY === null) { scrollLoop = null; return; }
-  const h = window.innerHeight;
+  if (!drag?.started) return;
+  const h = window.innerHeight, y = drag.y;
+  const top = document.querySelector("header").getBoundingClientRect().bottom;
   let dy = 0;
-  if (dragY < EDGE) dy = -MAX_SPEED * (1 - Math.max(dragY, 0) / EDGE);
-  else if (dragY > h - EDGE) dy = MAX_SPEED * (1 - Math.max(h - dragY, 0) / EDGE);
-  if (dy) { window.scrollBy(0, dy); updateDropLine(dragY); }
-  scrollLoop = requestAnimationFrame(autoScroll);
+  if (y < top) dy = -MAX_SPEED * Math.min(1, 0.25 + (top - y) / top);
+  else if (y > h - EDGE) dy = MAX_SPEED * Math.min(1, 0.25 + (y - (h - EDGE)) / EDGE);
+  else drag.scrollArmed = true;
+  if (dy && drag.scrollArmed) { window.scrollBy(0, dy); updateDrag(); }
+  drag.scrollLoop = requestAnimationFrame(autoScroll);
 }
 
-document.addEventListener("dragover", e => {
+document.addEventListener("mousemove", e => {
   if (!drag) return;
+  drag.x = e.clientX; drag.y = e.clientY;
+  if (!drag.started) {
+    if (Math.hypot(drag.x - drag.startX, drag.y - drag.startY) < DRAG_THRESHOLD) return;
+    beginDrag();
+    if (!drag) return;
+  }
   e.preventDefault();
-  e.dataTransfer.dropEffect = "move";
-  dragY = e.clientY;
-  updateDropLine(dragY);
-  if (!scrollLoop) scrollLoop = requestAnimationFrame(autoScroll);
+  updateDrag();
 });
 
-document.addEventListener("drop", e => {
+document.addEventListener("mouseup", e => {
   if (!drag) return;
-  e.preventDefault();
-  const t = dropTarget(e.clientY);
-  const { node, parent } = drag;
+  if (!drag.started) { drag = null; return; }   // era un clic: lo gestiona el onclick del icono
+  drag.x = e.clientX; drag.y = e.clientY;
+  const t = dropTarget(drag.x, drag.y);
+  // El mouseup va seguido de un click sobre el icono: que no despliegue/recoja el bloque.
+  suppressClick = true;
+  setTimeout(() => { suppressClick = false; }, 0);
+  if (t) applyDrop(t);
   endDrag();
-  if (!t) return;
-  removeFrom(parent, node);
-  if (t.before) parent.children.splice(parent.children.indexOf(t.before), 0, node);
-  else insertBeforeTrailingBlanks(parent, node);
-  changed();
 });
+document.addEventListener("click", e => {
+  if (suppressClick) { e.stopPropagation(); e.preventDefault(); suppressClick = false; }
+}, true);
+
+document.addEventListener("scroll", updateDrag);
+document.addEventListener("keydown", e => { if (e.key === "Escape" && drag?.started) { e.preventDefault(); endDrag(); } });
+window.addEventListener("blur", () => { if (drag) endDrag(); });
 
 function endDrag() {
+  if (!drag) return;
+  if (drag.scrollLoop) cancelAnimationFrame(drag.scrollLoop);
+  drag.ghost?.remove();
+  wrapOf(drag.node)?.classList.remove("dragging");
   drag = null;
-  dragY = null;
-  if (scrollLoop) { cancelAnimationFrame(scrollLoop); scrollLoop = null; }
+  document.body.classList.remove("is-dragging");
   dropLine.classList.add("hidden");
 }
 
@@ -1127,6 +1237,7 @@ function save(text, doneLabel = "guardado ✓") {
     setStatus("guardando…");
     const { status, data } = await api("/api/file", { text, mtime });
     if (status === 409) {
+      endDrag();
       alert("El TXT se ha modificado desde fuera. Se recarga la versión del disco (tu último cambio no se ha guardado).");
       mtime = data.mtime; current = data.text; parse(data.text); render();
       setStatus("recargado");

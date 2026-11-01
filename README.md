@@ -8,8 +8,9 @@ Un gestor de notas minimalista para Ubuntu que trabaja directamente sobre un fic
 
 - **Desplegar y recoger** cualquier bloque, solo ese nivel y no lo de dentro.
 - **Marcar tareas** como hechas con una casilla.
-- **Reordenar** con drag and drop entre elementos del mismo nivel. Solo cuenta la altura del ratón,
-  no hay que apuntar con precisión.
+- **Mover** cualquier línea (con todo lo que tiene dentro) con drag and drop a cualquier sitio: la
+  altura del ratón elige el hueco y el desplazamiento a izquierda / derecha, la profundidad (meterla
+  dentro de otra línea, sacarla fuera, llevarla a otro bloque…). Una línea naranja marca dónde caerá.
 - **Poner en espera** cualquier línea con clic derecho, cuando dependes de alguien: se marca con
   `[ EN ESPERA ]` en el TXT y se ve en amarillo grisáceo con un reloj de arena delante. Todo lo que
   tiene dentro también se tiñe, y si es un proyecto, su icono también.
