@@ -70,35 +70,43 @@
   input[type=checkbox]:checked::after { content: ""; position: absolute; left: 3.5px; top: 0.5px; width: 4px; height: 8px;
                                         border: solid var(--bg); border-width: 0 2px 2px 0; transform: rotate(45deg); }
   /* El editor se ve igual que el texto (sin recuadro): como escribir en un bloc de notas. */
-  .row .edit { flex: 1; min-width: 0; font: inherit; color: inherit; background: transparent; border: none;
-               border-radius: 0; padding: 0; margin: 0; outline: none; resize: none; overflow: hidden; display: block;
-               white-space: pre-wrap; overflow-wrap: anywhere; box-sizing: border-box; caret-color: var(--accent); }
+  /* El texto del cuadro es transparente: lo que se ve es la capa de debajo (.edit-hl), que pinta los links en azul. */
+  .row .edit-wrap { flex: 1; min-width: 0; position: relative; }
+  .row .edit, .row .edit-hl { width: 100%; font: inherit; border: none; border-radius: 0; padding: 0; margin: 0;
+               white-space: pre-wrap; overflow-wrap: anywhere; box-sizing: border-box; }
+  .row .edit { position: relative; color: transparent; background: transparent; outline: none; resize: none;
+               overflow: hidden; display: block; caret-color: var(--accent); }
+  .row .edit::selection { background: rgba(79, 127, 209, .3); }
+  .row .edit-hl { position: absolute; inset: 0; pointer-events: none; color: inherit; }
+  .edit-hl .link { color: var(--accent); }
   .row:has(.edit) { background: var(--hover); }
   .arch-date { flex: none; margin-left: 10px; color: var(--muted); font-size: 11px; font-weight: 400; opacity: .7; }
   .add { flex: none; opacity: 0; border: none; padding: 0 6px; color: var(--muted); }
   .row:hover .add { opacity: 1; }
 
   .top > .row { margin-top: 12px; align-items: center; }
-  .top > .row > .text, .top > .row > .edit { font-weight: 600; font-size: 16px; }
+  .top > .row > .text, .top > .row > .edit-wrap { font-weight: 600; font-size: 16px; }
   .top > .children { margin-left: 27px; }
   .pile { width: 48px; height: 48px; flex: none; cursor: pointer; user-select: none;
           image-rendering: pixelated; transition: transform .12s; }
   .pile:hover { transform: translateY(-2px) rotate(-3deg); }
   .pile:active { cursor: grabbing; }
   .archived .pile { filter: grayscale(.8); opacity: .6; }
-  .comment > .row > .text, .comment > .row > .edit { color: var(--comment); font-style: italic; }
+  .comment > .row > .text, .comment > .row > .edit-wrap { color: var(--comment); font-style: italic; }
   /* El "* " de los comentarios ocupa su sitio pero no se ve: así el texto no se mueve al editar. */
   .ghost { visibility: hidden; user-select: none; }
-  .done .text, .done .text a, .done > .row > .edit { color: var(--done) !important; }
-  .archived .text, .archived .text a, .archived .edit { color: var(--done) !important; }
+  .done .text, .done .text a, .done > .row > .edit-wrap, .done > .row > .edit-wrap .link { color: var(--done) !important; }
+  .archived .text, .archived .text a, .archived .edit-wrap, .archived .edit-wrap .link { color: var(--done) !important; }
   /* En espera se hereda: todo lo que hay dentro del bloque también se tiñe. */
-  .waiting .row > .text, .waiting .row > .text a, .waiting .row > .edit { color: var(--wait); }
+  .waiting .row > .text, .waiting .row > .text a, .waiting .row > .edit-wrap, .waiting .row > .edit-wrap .link { color: var(--wait); }
   .wait-icon { width: 16px; height: 16px; flex: none; margin-top: 3px; image-rendering: pixelated; -webkit-user-drag: none; }
   .top > .row > .wait-icon { margin-top: 0; }
   .top.done > .row > .text { text-decoration: none; }
 
   a { color: var(--accent); text-decoration: none; }
-  a:hover { text-decoration: underline; }
+  .text a { cursor: text; }
+  body.ctrl-held .text a { cursor: pointer; }
+  body.ctrl-held .text a:hover { text-decoration: underline; }
 
   #archive-head { margin-top: 36px; padding-top: 10px; border-top: 2px dashed var(--line); color: var(--muted);
                   font-size: 13px; cursor: pointer; user-select: none; display: flex; align-items: center; gap: 8px; }
@@ -125,7 +133,7 @@
     <p class="hint">Clic en una línea para escribir en ella · Enter: línea nueva (parte la línea donde está el cursor) ·
       ↑ / ↓: cambiar de línea · Backspace al principio / Supr al final: unir con la línea de al lado ·
       Escribir «- » al principio: convertir en tarea · Backspace al principio: quitar el reloj de espera o el checkbox ·
-      Tab / Shift+Tab: indentar · Esc: dejar de editar · Vaciar una línea la borra · Clic en el icono de un proyecto: desplegar/recoger · Mantén y arrastra el icono (o ⠿) para mover: arriba/abajo elige el hueco, izquierda/derecha la profundidad · Clic derecho en una línea para ponerla en espera · Clic derecho en la cabecera de un bloque para archivarlo · Ctrl+F: buscar · Ctrl+Z: deshacer · Ctrl+Shift+Z: rehacer ·
+      Tab / Shift+Tab: indentar · Esc: dejar de editar · Vaciar una línea la borra · Clic en el icono de un proyecto: desplegar/recoger · Mantén y arrastra el icono (o ⠿) para mover: arriba/abajo elige el hueco, izquierda/derecha la profundidad · Clic derecho en una línea para ponerla en espera · Clic derecho en la cabecera de un bloque para archivarlo · Ctrl+clic o clic con la rueda en un link: abrirlo · Ctrl+F: buscar · Ctrl+Z: deshacer · Ctrl+Shift+Z: rehacer ·
       Ctrl+T: abrir otra nota en una pestaña · Ctrl+Tab: cambiar de pestaña · Ctrl+W: cerrar la pestaña</p>
   </div>
   <div id="dropline" class="hidden"></div>
@@ -482,8 +490,11 @@ function linkify(container, text) {
     appendHighlighted(container, text.slice(last, m.index));
     const a = el("a");
     appendHighlighted(a, target);
-    a.href = "#"; a.title = "Abrir " + target;
-    a.onclick = e => { e.preventDefault(); api("/api/open", { target }); };
+    // Un clic normal lo trata como texto (se edita la línea); solo Ctrl+clic o la rueda lo abren.
+    a.href = "#"; a.title = "Ctrl+clic o clic con la rueda para abrir " + target;
+    a.onclick = e => { e.preventDefault(); if (e.ctrlKey) api("/api/open", { target }); };
+    a.addEventListener("mousedown", e => { if (e.button === 1) e.preventDefault(); });   // sin autoscroll ni pegado
+    a.onauxclick = e => { if (e.button !== 1) return; e.preventDefault(); api("/api/open", { target }); };
     container.append(a);
     last = m.index + target.length;
   }
@@ -681,7 +692,7 @@ function renderNode(n, parent, depth, showAll = false) {
     // Un clic pone el cursor justo donde se ha pinchado. Se usa mousedown (y no click) para
     // que el editor anterior no se cierre y vuelva a pintar todo antes de que llegue el clic.
     text.addEventListener("mousedown", e => {
-      if (e.button !== 0 || e.target.closest("a")) return;
+      if (e.button !== 0 || (e.ctrlKey && e.target.closest("a"))) return;
       e.preventDefault();
       const value = editValue(n), off = caretOffsetIn(text, e.clientX, e.clientY);
       const start = shown ? value.indexOf(shown) : -1;
@@ -937,6 +948,13 @@ function showMenu(x, y, items) {
 }
 function hideMenu() { menu.classList.add("hidden"); }
 document.addEventListener("mousedown", e => { if (!menu.contains(e.target)) hideMenu(); });
+
+// Con Ctrl pulsado los links se ven como links (subrayado y mano al pasar por encima).
+const setCtrlHeld = on => document.body.classList.toggle("ctrl-held", on);
+window.addEventListener("keydown", e => setCtrlHeld(e.ctrlKey));
+window.addEventListener("keyup", e => setCtrlHeld(e.ctrlKey));
+window.addEventListener("mousemove", e => setCtrlHeld(e.ctrlKey));
+window.addEventListener("blur", () => setCtrlHeld(false));
 document.addEventListener("keydown", e => { if (e.key === "Escape") hideMenu(); });
 document.addEventListener("scroll", hideMenu);
 document.addEventListener("contextmenu", e => e.preventDefault());
@@ -964,7 +982,21 @@ function makeEditor(n, parent) {
   input.hiddenLen = H;
   input.value = v0.slice(prefixLen(v0) * (H > 0));
   const full = () => hidden + input.value;   // la línea tal y como va al TXT
+  // Capa de debajo del cuadro: el mismo texto, con los links en azul (como cuando no se edita).
+  const hl = el("div", "edit-hl");
+  const paint = () => {
+    const v = input.value;
+    let lastI = 0;
+    hl.replaceChildren();
+    for (const m of v.matchAll(LINK_RE)) {
+      const target = m[0].replace(/[.,;:)\]]+$/, "");
+      hl.append(v.slice(lastI, m.index), el("span", "link", target));
+      lastI = m.index + target.length;
+    }
+    hl.append(v.slice(lastI));
+  };
   const resize = () => {
+    paint();
     // El aspecto de comentario sigue a lo que se escribe (poner o quitar el "*" al principio).
     input.closest(".node")?.classList.toggle("comment", full().startsWith("*"));
     input.style.height = "auto";
@@ -1170,7 +1202,9 @@ function makeEditor(n, parent) {
     }
   };
   input.onblur = () => finish(true);
-  return input;
+  const wrapEl = el("span", "edit-wrap");
+  wrapEl.append(hl, input);
+  return wrapEl;
 }
 
 // ---------- Comunicación con la aplicación (Python) ----------
