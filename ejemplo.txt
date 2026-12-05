@@ -139,6 +139,267 @@ Viaje a la conferencia
 
 
 
+Compras de material [+]
+    * Notas sobre compras de material
+    - [ HECHO ] Paso 1 de compras de material
+    - Paso 2 de compras de material
+        - Detalle A
+        - Detalle B
+        * comentario del paso 2
+    - Paso 3 de compras de material
+
+Viaje a Lisboa [+]
+    * Notas sobre viaje a lisboa
+    - Paso 1 de viaje a lisboa
+    - Paso 2 de viaje a lisboa
+        - Detalle A
+        - Detalle B
+        * comentario del paso 2
+    - Paso 3 de viaje a lisboa
+    - Paso 4 de viaje a lisboa
+
+Renovar el portátil [+]
+    * Notas sobre renovar el portátil
+    - Paso 1 de renovar el portátil
+    - Paso 2 de renovar el portátil
+        - Detalle A
+        - Detalle B
+        * comentario del paso 2
+    - Paso 3 de renovar el portátil
+    - Paso 4 de renovar el portátil
+    - Paso 5 de renovar el portátil
+
+Curso de inglés [+]
+    * Notas sobre curso de inglés
+    - [ HECHO ] Paso 1 de curso de inglés
+    - Paso 2 de curso de inglés
+        - Detalle A
+        - Detalle B
+        * comentario del paso 2
+    - Paso 3 de curso de inglés
+    - Paso 4 de curso de inglés
+    - Paso 5 de curso de inglés
+    - Paso 6 de curso de inglés
+
+Declaración de la renta
+    * Notas sobre declaración de la renta
+    - Paso 1 de declaración de la renta
+    - Paso 2 de declaración de la renta
+        - Detalle A
+        - Detalle B
+        * comentario del paso 2
+    - Paso 3 de declaración de la renta
+
+Reforma de la cocina [+]
+    * Notas sobre reforma de la cocina
+    - Paso 1 de reforma de la cocina
+    - Paso 2 de reforma de la cocina
+        - Detalle A
+        - Detalle B
+        * comentario del paso 2
+    - Paso 3 de reforma de la cocina
+    - Paso 4 de reforma de la cocina
+
+Boda de Marta [+]
+    * Notas sobre boda de marta
+    - [ HECHO ] Paso 1 de boda de marta
+    - Paso 2 de boda de marta
+        - Detalle A
+        - Detalle B
+        * comentario del paso 2
+    - Paso 3 de boda de marta
+    - Paso 4 de boda de marta
+    - Paso 5 de boda de marta
+
+Taller del coche [+]
+    * Notas sobre taller del coche
+    - Paso 1 de taller del coche
+    - Paso 2 de taller del coche
+        - Detalle A
+        - Detalle B
+        * comentario del paso 2
+    - Paso 3 de taller del coche
+    - Paso 4 de taller del coche
+    - Paso 5 de taller del coche
+    - Paso 6 de taller del coche
+
+Presupuesto 2027 [+]
+    * Notas sobre presupuesto 2027
+    - Paso 1 de presupuesto 2027
+    - Paso 2 de presupuesto 2027
+        - Detalle A
+        - Detalle B
+        * comentario del paso 2
+    - Paso 3 de presupuesto 2027
+
+Auditoría interna
+    * Notas sobre auditoría interna
+    - [ HECHO ] Paso 1 de auditoría interna
+    - Paso 2 de auditoría interna
+        - Detalle A
+        - Detalle B
+        * comentario del paso 2
+    - Paso 3 de auditoría interna
+    - Paso 4 de auditoría interna
+
+Web de la asociación [+]
+    * Notas sobre web de la asociación
+    - Paso 1 de web de la asociación
+    - Paso 2 de web de la asociación
+        - Detalle A
+        - Detalle B
+        * comentario del paso 2
+    - Paso 3 de web de la asociación
+    - Paso 4 de web de la asociación
+    - Paso 5 de web de la asociación
+
+Inventario del almacén [+]
+    * Notas sobre inventario del almacén
+    - Paso 1 de inventario del almacén
+    - Paso 2 de inventario del almacén
+        - Detalle A
+        - Detalle B
+        * comentario del paso 2
+    - Paso 3 de inventario del almacén
+    - Paso 4 de inventario del almacén
+    - Paso 5 de inventario del almacén
+    - Paso 6 de inventario del almacén
+
+Contratación de becarios [+]
+    * Notas sobre contratación de becarios
+    - [ HECHO ] Paso 1 de contratación de becarios
+    - Paso 2 de contratación de becarios
+        - Detalle A
+        - Detalle B
+        * comentario del paso 2
+    - Paso 3 de contratación de becarios
+
+Newsletter mensual [+]
+    * Notas sobre newsletter mensual
+    - Paso 1 de newsletter mensual
+    - Paso 2 de newsletter mensual
+        - Detalle A
+        - Detalle B
+        * comentario del paso 2
+    - Paso 3 de newsletter mensual
+    - Paso 4 de newsletter mensual
+
+Seguro del hogar
+    * Notas sobre seguro del hogar
+    - Paso 1 de seguro del hogar
+    - Paso 2 de seguro del hogar
+        - Detalle A
+        - Detalle B
+        * comentario del paso 2
+    - Paso 3 de seguro del hogar
+    - Paso 4 de seguro del hogar
+    - Paso 5 de seguro del hogar
+
+Plan de vacaciones del equipo [+]
+    * Notas sobre plan de vacaciones del equipo
+    - [ HECHO ] Paso 1 de plan de vacaciones del equipo
+    - Paso 2 de plan de vacaciones del equipo
+        - Detalle A
+        - Detalle B
+        * comentario del paso 2
+    - Paso 3 de plan de vacaciones del equipo
+    - Paso 4 de plan de vacaciones del equipo
+    - Paso 5 de plan de vacaciones del equipo
+    - Paso 6 de plan de vacaciones del equipo
+
+Charla en la conferencia [+]
+    * Notas sobre charla en la conferencia
+    - Paso 1 de charla en la conferencia
+    - Paso 2 de charla en la conferencia
+        - Detalle A
+        - Detalle B
+        * comentario del paso 2
+    - Paso 3 de charla en la conferencia
+
+Revisión de contratos [+]
+    * Notas sobre revisión de contratos
+    - Paso 1 de revisión de contratos
+    - Paso 2 de revisión de contratos
+        - Detalle A
+        - Detalle B
+        * comentario del paso 2
+    - Paso 3 de revisión de contratos
+    - Paso 4 de revisión de contratos
+
+Huerto urbano [+]
+    * Notas sobre huerto urbano
+    - [ HECHO ] Paso 1 de huerto urbano
+    - Paso 2 de huerto urbano
+        - Detalle A
+        - Detalle B
+        * comentario del paso 2
+    - Paso 3 de huerto urbano
+    - Paso 4 de huerto urbano
+    - Paso 5 de huerto urbano
+
+Cambio de banco
+    * Notas sobre cambio de banco
+    - Paso 1 de cambio de banco
+    - Paso 2 de cambio de banco
+        - Detalle A
+        - Detalle B
+        * comentario del paso 2
+    - Paso 3 de cambio de banco
+    - Paso 4 de cambio de banco
+    - Paso 5 de cambio de banco
+    - Paso 6 de cambio de banco
+
+Mantenimiento del servidor [+]
+    * Notas sobre mantenimiento del servidor
+    - Paso 1 de mantenimiento del servidor
+    - Paso 2 de mantenimiento del servidor
+        - Detalle A
+        - Detalle B
+        * comentario del paso 2
+    - Paso 3 de mantenimiento del servidor
+
+Libro de recetas [+]
+    * Notas sobre libro de recetas
+    - [ HECHO ] Paso 1 de libro de recetas
+    - Paso 2 de libro de recetas
+        - Detalle A
+        - Detalle B
+        * comentario del paso 2
+    - Paso 3 de libro de recetas
+    - Paso 4 de libro de recetas
+
+Evento de fin de año [+]
+    * Notas sobre evento de fin de año
+    - Paso 1 de evento de fin de año
+    - Paso 2 de evento de fin de año
+        - Detalle A
+        - Detalle B
+        * comentario del paso 2
+    - Paso 3 de evento de fin de año
+    - Paso 4 de evento de fin de año
+    - Paso 5 de evento de fin de año
+
+Encuesta de satisfacción [+]
+    * Notas sobre encuesta de satisfacción
+    - Paso 1 de encuesta de satisfacción
+    - Paso 2 de encuesta de satisfacción
+        - Detalle A
+        - Detalle B
+        * comentario del paso 2
+    - Paso 3 de encuesta de satisfacción
+    - Paso 4 de encuesta de satisfacción
+    - Paso 5 de encuesta de satisfacción
+    - Paso 6 de encuesta de satisfacción
+
+Mudar el blog
+    * Notas sobre mudar el blog
+    - [ HECHO ] Paso 1 de mudar el blog
+    - Paso 2 de mudar el blog
+        - Detalle A
+        - Detalle B
+        * comentario del paso 2
+    - Paso 3 de mudar el blog
+
 ===================== ARCHIVADO ====================
 
 Hacer un trabajo [ ARCHIVADO 09/10/2026 ]

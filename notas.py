@@ -235,10 +235,10 @@ class NotesWindow(Gtk.Window):
             self.run_js(f"cycleTab({-1 if back else 1})")
             return True
         if ctrl and event.keyval in (Gdk.KEY_plus, Gdk.KEY_equal):
-            self.webview.set_zoom_level(self.webview.get_zoom_level() + 0.1)
+            self.run_js("zoomBy(0.1)")   # zoom CSS, no set_zoom_level: ver «Zoom» en ui.html
             return True
         if ctrl and event.keyval == Gdk.KEY_minus:
-            self.webview.set_zoom_level(max(0.5, self.webview.get_zoom_level() - 0.1))
+            self.run_js("zoomBy(-0.1)")
             return True
         return False
 

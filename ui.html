@@ -44,7 +44,7 @@
   button { font: inherit; font-size: 13px; color: var(--fg); background: transparent; border: 1px solid var(--line);
            border-radius: 6px; padding: 3px 10px; cursor: pointer; }
   button:hover { background: var(--hover); }
-  main { max-width: 900px; margin: 0 auto; padding: 16px 24px 80px; }
+  main { max-width: 900px; margin: 0 auto; padding: 16px 24px 80px; position: relative; }   /* referencia de #dropline */
 
   .node > .children { margin-left: 22px; border-left: 1px solid var(--line); padding-left: 4px; }
   .row { display: flex; align-items: flex-start; gap: 6px; padding: 1px 4px; border-radius: 5px; }
@@ -759,6 +759,21 @@ function renderNode(n, parent, depth, showAll = false) {
   return wrap;
 }
 
+// ---------- Zoom (Ctrl+ / Ctrl-) ----------
+// Con la propiedad CSS zoom y no con el zoom de WebKit (set_zoom_level): con este, WebKitGTK pinta
+// el scroll hecho desde JS (el auto-scroll al arrastrar) en otra escala que la que usa para colocar
+// las cosas, y la barra del drag and drop se iba separando del cursor según bajaba la página.
+// Con zoom CSS, clientX/Y, innerHeight y getBoundingClientRect van en píxeles de pantalla, pero los
+// px que se ponen en style se multiplican por el zoom: css() hace la conversión.
+let zoom = 1;
+const css = v => `${v / zoom}px`;
+function zoomBy(d) {
+  zoom = Math.max(0.5, Math.round((zoom + d) * 10) / 10);
+  document.documentElement.style.zoom = zoom === 1 ? "" : String(zoom);
+  hideMenu();
+  updateDrag();
+}
+
 // ---------- Drag and drop ----------
 // Hecho a mano con eventos de ratón (el drag and drop nativo de WebKitGTK falla a ratos).
 // La altura del ratón elige el hueco entre dos líneas y el desplazamiento horizontal la profundidad:
@@ -796,7 +811,7 @@ function beginDrag() {
   const ghost = el("div");
   ghost.id = "dragghost";
   ghost.append(rowOf(wrap).cloneNode(true));
-  ghost.style.width = `${r.width}px`;
+  ghost.style.width = css(r.width);
   document.body.append(ghost);
   drag.ghost = ghost;
   drag.scrollLoop = requestAnimationFrame(autoScroll);
@@ -851,13 +866,16 @@ function dropTarget(x, y) {
 
 function updateDrag() {
   if (!drag?.started) return;
-  drag.ghost.style.left = `${drag.x - drag.offX}px`;
-  drag.ghost.style.top = `${drag.y - drag.offY}px`;
+  drag.ghost.style.left = css(drag.x - drag.offX);
+  drag.ghost.style.top = css(drag.y - drag.offY);
   const t = dropTarget(drag.x, drag.y);
   dropLine.classList.toggle("hidden", !t);
-  // Coordenadas de documento (no de ventana): así la barra se mueve con el contenido al hacer scroll.
-  if (t) Object.assign(dropLine.style, { top: `${t.y + window.scrollY - 1}px`, left: `${t.left + window.scrollX}px`,
-                                         width: `${Math.max(t.right - t.left, 40)}px` });
+  // Relativa a <main> (no a la ventana): así la barra se mueve con el contenido al hacer scroll.
+  if (t) {
+    const m = dropLine.offsetParent.getBoundingClientRect();
+    Object.assign(dropLine.style, { top: css(t.y - m.top - 1), left: css(t.left - m.left),
+                                    width: css(Math.max(t.right - t.left, 40)) });
+  }
 }
 
 function applyDrop(t) {
@@ -960,8 +978,8 @@ function showMenu(x, y, items) {
   }));
   menu.classList.remove("hidden");
   const r = menu.getBoundingClientRect();
-  menu.style.left = `${Math.min(x, innerWidth - r.width - 4)}px`;
-  menu.style.top = `${Math.min(y, innerHeight - r.height - 4)}px`;
+  menu.style.left = css(Math.min(x, innerWidth - r.width - 4));
+  menu.style.top = css(Math.min(y, innerHeight - r.height - 4));
 }
 function hideMenu() { menu.classList.add("hidden"); }
 document.addEventListener("mousedown", e => { if (!menu.contains(e.target)) hideMenu(); });
