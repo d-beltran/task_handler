@@ -530,12 +530,28 @@ function appendHighlighted(container, str) {
   container.append(str.slice(last));
 }
 
-searchInput.addEventListener("input", () => {
-  query = foldChars(searchInput.value.trim()).out;
-  render();
-});
+// Última línea en la que se ha puesto el cursor mientras se buscaba. Al cambiar la búsqueda (sobre
+// todo al vaciarla) esa línea se queda quieta en la pantalla y es todo lo demás lo que se mueve.
+let searchAnchor = null;
+const anchorRow = n => document.querySelector(`#tree .node[data-id="${n.id}"] > .row`);
+function setQuery(value) {
+  const anchor = searchAnchor && findParent(searchAnchor) ? searchAnchor : null;
+  const before = anchor && anchorRow(anchor)?.getBoundingClientRect().top;
+  query = foldChars(value.trim()).out;
+  if (!query) searchAnchor = null;
+  if (before == null) { render(); return; }
+  // Sin búsqueda la línea tiene que verse: se despliega su bloque y, si está archivada, el archivo.
+  let top = anchor, up;
+  while ((up = findParent(top)) && up !== rootA && up !== rootR) top = up;
+  if (findParent(top) === rootR) archiveOpen = true;
+  if (!query && top !== anchor && isCollapsed(top)) { setCollapsed(top, false); changed(); }
+  else render();
+  const after = anchorRow(anchor)?.getBoundingClientRect().top;
+  if (after != null) window.scrollBy(0, after - before);
+}
+searchInput.addEventListener("input", () => setQuery(searchInput.value));
 searchInput.addEventListener("keydown", e => {
-  if (e.key === "Escape") { searchInput.value = ""; query = ""; render(); searchInput.blur(); }
+  if (e.key === "Escape") { searchInput.value = ""; setQuery(""); searchInput.blur(); }
 });
 document.addEventListener("keydown", e => {
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "f") {
@@ -561,6 +577,7 @@ function render() {
   document.getElementById("search-count").textContent = query ? String(total) : "";
   document.getElementById("noresults").classList.toggle("hidden", !query || total > 0);
   window.scrollTo(0, scroll);
+  if (query && editing) searchAnchor = editing.node;
   const input = document.querySelector(".edit");
   if (input) {
     input.oninput();
@@ -1312,6 +1329,7 @@ async function activate(t) {
       active.scroll = window.scrollY;
       active.archiveOpen = archiveOpen;
     }
+    searchAnchor = null;
     active = t;
     archiveOpen = t.archiveOpen;
     setStatus("");
